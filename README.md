@@ -55,19 +55,37 @@ flowchart TB
 
 | Guide / Script | Description |
 | :--- | :--- |
-| [01-homelab-architecture-and-sizing.md](01-homelab-architecture-and-sizing.md) | Hardware reality check for **128 GB RAM / 1 TB Disk**, exact VCF 9.x appliance resource table, thin-provisioning math, NVMe memory tiering, and lab VLAN/IP/DNS blueprint. |
+| [deploy-homelab.ps1](deploy-homelab.ps1) / [deploy-homelab.sh](deploy-homelab.sh) | **One-Click Terraform Deployer** (Windows PowerShell & Linux/macOS) — deploys or destroys the complete production-feel Home Lab from a single input file. |
+| [terraform/admin-inputs.tfvars.example](terraform/admin-inputs.tfvars.example) | **Single Admin Input File** — fill in your `SuperComputer` host IP, credentials, VLANs, IP plan, and lab profile (`nested-prod-feel` or `vcf-core-minimal`) in one place. |
+| [terraform/](terraform/main.tf) | Modular Terraform IaC provisioning VLAN Trunk (4095), VyOS BGP/ToR Router, BIND9 (A+PTR) + Chrony NTP VM, 3x Nested ESXi 9.x thin hosts, and optional VCF 9.x Installer OVA. |
+| [01-homelab-architecture-and-sizing.md](01-homelab-architecture-and-sizing.md) | Hardware reality check & **Minimum/Lowest Capacity Planning** for **128 GB RAM / 1 TB Disk** across both `nested-prod-feel` (~99 GB RAM) and `vcf-core-minimal` (~105 GB RAM). |
 | [02-vcf-9-homelab-deployment-guide.md](02-vcf-9-homelab-deployment-guide.md) | Complete step-by-step **VCF 9.x greenfield deployment** on `SuperComputer`: base prep, DNS/NTP, VCF Installer OVA, single-host `feature.properties` override, Broadcom token depot, bring-up, and post-deploy tuning. |
 | [03-vcf-5.2-to-9.x-homelab-upgrade-guide.md](03-vcf-5.2-to-9.x-homelab-upgrade-guide.md) | Step-by-step **in-place upgrade from VCF 5.2.x to VCF 9.x** in a home lab: snapshot/backup safety net, token auth update, Aria → VCF Operations transition, SDDC Manager, NSX, vCenter, ESXi, and NSX Edge upgrade sequence. |
-| [scripts/homelab-prereq-check.ps1](scripts/homelab-prereq-check.ps1) | PowerShell pre-flight verification script to test forward/reverse DNS (A & PTR), NTP reachability, MTU 9000, and port connectivity before launching VCF Bring-Up or Upgrade. |
+| [scripts/homelab-prereq-check.ps1](scripts/homelab-prereq-check.ps1) | PowerShell pre-flight verification script to test forward/reverse DNS (A & PTR), NTP reachability, and port connectivity before launching VCF Bring-Up or Upgrade. |
 
 ---
 
-## Quick Start
+## One-Click Terraform Quick Start (Production-Feel on 128 GB / 1 TB)
 
-1. **Read the Sizing & Network Plan:** Start with [01-homelab-architecture-and-sizing.md](01-homelab-architecture-and-sizing.md) to verify your IP/VLAN/DNS table.
-2. **Validate Prerequisites:** Run `scripts/homelab-prereq-check.ps1` against your lab DNS and hosts before deploying the VCF Installer.
-3. **Deploy VCF 9.x:** Follow [02-vcf-9-homelab-deployment-guide.md](02-vcf-9-homelab-deployment-guide.md).
-4. **Practice Upgrades:** Follow [03-vcf-5.2-to-9.x-homelab-upgrade-guide.md](03-vcf-5.2-to-9.x-homelab-upgrade-guide.md) to master the VCF 5.2.x → 9.x migration workflow safely in your lab.
+1. **Copy the Single Admin Input File** and enter your `SuperComputer` details:
+   ```powershell
+   Copy-Item .\terraform\admin-inputs.tfvars.example .\terraform\admin-inputs.tfvars
+   # Edit terraform/admin-inputs.tfvars (gitignored automatically so secrets never leak)
+   ```
+2. **Deploy the Entire Lab in One Click:**
+   ```powershell
+   # Windows PowerShell
+   .\deploy-homelab.ps1
+
+   # Or Linux / macOS
+   chmod +x ./deploy-homelab.sh && ./deploy-homelab.sh
+   ```
+3. **What You Get Automatically (Real Production Practice Feel):**
+   - **Production VLAN Segmentation:** Dedicated Management (`VLAN 10`), vMotion (`VLAN 20`, MTU 9000), vSAN (`VLAN 30`, MTU 9000), Host Overlay (`VLAN 40`, MTU 9000), and Edge BGP Uplink (`VLAN 50`, MTU 9000).
+   - **Simulated Datacenter ToR Switch (VyOS):** Inter-VLAN routing, NAT internet, and **eBGP ASN 65000** ready for real **NSX Tier-0 North-South BGP peering**.
+   - **Auto-Configured DNS (A + PTR) & NTP:** Cloud-init builds BIND9 forward/reverse zones + Chrony NTP for every lab host and VCF appliance automatically.
+   - **3-Node Nested ESXi 9.x Cluster (`nested-prod-feel`):** Thin-provisioned with virtual SSD/NVMe flags so you can practice real **vSphere HA, DRS, vMotion, 3-node vSAN, NSX Multi-TEP, and rolling upgrades** on a single 128 GB box!
+4. **Validate & Run VCF Bring-Up:** Run `.\scripts\homelab-prereq-check.ps1` and follow [02-vcf-9-homelab-deployment-guide.md](02-vcf-9-homelab-deployment-guide.md).
 
 ---
 

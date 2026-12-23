@@ -1,0 +1,79 @@
+#cloud-config
+# Automated BIND9 (Forward A + Reverse PTR) + Chrony NTP Bootstrap for VCF Home Lab
+hostname: dns01
+fqdn: dns01.${domain_name}
+manage_etc_hosts: true
+
+ssh_authorized_keys:
+  - ${ssh_pub_key}
+
+package_update: true
+packages:
+  - bind9
+  - bind9utils
+  - chrony
+
+write_files:
+  - path: /etc/bind/named.conf.local
+    content: |
+      zone "${domain_name}" {
+          type master;
+          file "/etc/bind/db.${domain_name}";
+      };
+      zone "10.168.192.in-addr.arpa" {
+          type master;
+          file "/etc/bind/db.192.168.10";
+      };
+
+  - path: /etc/bind/named.conf.options
+    content: |
+      options {
+          directory "/var/cache/bind";
+          recursion yes;
+          allow-query { any; };
+          forwarders { ${upstream_dns}; };
+          dnssec-validation no;
+          listen-on { any; };
+      };
+
+  - path: /etc/bind/db.${domain_name}
+    content: |
+      $TTL 604800
+      @ IN SOA dns01.${domain_name}. admin.${domain_name}. ( 2026122301 604800 86400 2419200 604800 )
+      @ IN NS dns01.${domain_name}.
+      rtr01          IN A ${ip_plan.router_ip}
+      dns01          IN A ${dns_ip}
+      esxi01         IN A ${ip_plan.nested_esxi_ips[0]}
+      esxi02         IN A ${ip_plan.nested_esxi_ips[1]}
+      esxi03         IN A ${ip_plan.nested_esxi_ips[2]}
+      vcf-installer  IN A ${ip_plan.vcf_installer_ip}
+      vc01           IN A ${ip_plan.vcenter_ip}
+      nsxmgr01       IN A ${ip_plan.nsx_mgr_ip}
+      sddc01         IN A ${ip_plan.sddc_mgr_ip}
+      vcfops01       IN A ${ip_plan.vcf_ops_ip}
+      vcffleet01     IN A ${ip_plan.vcf_fleet_ip}
+      vcfcoll01      IN A ${ip_plan.vcf_collector_ip}
+
+  - path: /etc/bind/db.192.168.10
+    content: |
+      $TTL 604800
+      @ IN SOA dns01.${domain_name}. admin.${domain_name}. ( 2026122301 604800 86400 2419200 604800 )
+      @ IN NS dns01.${domain_name}.
+      1  IN PTR rtr01.${domain_name}.
+      2  IN PTR dns01.${domain_name}.
+      11 IN PTR esxi01.${domain_name}.
+      12 IN PTR esxi02.${domain_name}.
+      13 IN PTR esxi03.${domain_name}.
+      20 IN PTR vcf-installer.${domain_name}.
+      21 IN PTR vc01.${domain_name}.
+      22 IN PTR nsxmgr01.${domain_name}.
+      23 IN PTR sddc01.${domain_name}.
+      24 IN PTR vcfops01.${domain_name}.
+      25 IN PTR vcffleet01.${domain_name}.
+      26 IN PTR vcfcoll01.${domain_name}.
+
+runcmd:
+  - echo "allow 192.168.0.0/16" >> /etc/chrony/chrony.conf
+  - echo "pool ${upstream_ntp} iburst" >> /etc/chrony/chrony.conf
+  - systemctl enable --now named chrony
+  - systemctl restart named chrony

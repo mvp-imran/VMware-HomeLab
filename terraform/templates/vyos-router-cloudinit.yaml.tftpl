@@ -1,0 +1,49 @@
+#cloud-config
+# Simulated Enterprise ToR Switch & Router (VyOS: VLANs 10/20/30/40/50 + NAT + eBGP)
+# Gives genuine Production North-South BGP peering for NSX Tier-0 Gateways!
+hostname: rtr01
+fqdn: rtr01.${domain_name}
+
+ssh_authorized_keys:
+  - ${ssh_pub_key}
+
+write_files:
+  - path: /config/scripts/bootstrap-tor.sh
+    permissions: '0755'
+    content: |
+      #!/bin/vbash
+      source /opt/vyatta/etc/functions/script-template
+      configure
+      set system host-name 'rtr01'
+      set system domain-name '${domain_name}'
+      set system name-server '${upstream_dns}'
+
+      # External WAN (eth0) via DHCP + Masquerade NAT for Lab Internet
+      set interfaces ethernet eth0 address 'dhcp'
+      set nat source rule 100 outbound-interface name 'eth0'
+      set nat source rule 100 source address '192.168.0.0/16'
+      set nat source rule 100 translation address 'masquerade'
+
+      # Production VLAN Sub-Interfaces on Trunk (eth1) with MTU 9000 on Storage/Overlay
+      set interfaces ethernet eth1 mtu '9000'
+      set interfaces ethernet eth1 vif ${networks.mgmt_vlan} address '${networks.mgmt_gateway}/24'
+      set interfaces ethernet eth1 vif ${networks.vmotion_vlan} address '${networks.vmotion_gateway}/24'
+      set interfaces ethernet eth1 vif ${networks.vmotion_vlan} mtu '9000'
+      set interfaces ethernet eth1 vif ${networks.vsan_vlan} address '${networks.vsan_gateway}/24'
+      set interfaces ethernet eth1 vif ${networks.vsan_vlan} mtu '9000'
+      set interfaces ethernet eth1 vif ${networks.overlay_vlan} address '${networks.overlay_gateway}/24'
+      set interfaces ethernet eth1 vif ${networks.overlay_vlan} mtu '9000'
+      set interfaces ethernet eth1 vif ${networks.edge_uplink_vlan} address '${networks.edge_uplink_gw}/24'
+      set interfaces ethernet eth1 vif ${networks.edge_uplink_vlan} mtu '9000'
+
+      # Simulated Datacenter ToR eBGP for NSX Tier-0 North-South Peering
+      set protocols bgp system-as '${bgp_asn_tor}'
+      set protocols bgp parameters router-id '${networks.mgmt_gateway}'
+      set protocols bgp address-family ipv4-unicast redistribute connected
+
+      commit
+      save
+      exit
+
+runcmd:
+  - /config/scripts/bootstrap-tor.sh

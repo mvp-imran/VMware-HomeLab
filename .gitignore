@@ -1,0 +1,8 @@
+# Terraform & sensitive admin input exclusions
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!admin-inputs.tfvars.example
+.terraform.lock.hcl

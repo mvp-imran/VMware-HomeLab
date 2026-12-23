@@ -4,6 +4,19 @@ Deploying **VMware Cloud Foundation (VCF) 9.x** on a single physical host with *
 
 ---
 
+## 0. Minimum / Lowest Capacity Profiles (One-Click Terraform `lab_profile`)
+
+To deliver a **real enterprise production feel** within **`SuperComputer` (128 GB RAM / 1 TB Thin Disk)**, the Terraform stack (`terraform/admin-inputs.tfvars`) supports two ultra-lean profiles:
+
+| Profile (`lab_profile`) | Topology Deployed | Total Allocated RAM | Actual Thin Disk Used | Production Skills Practiced |
+| :--- | :--- | :---: | :---: | :--- |
+| **`nested-prod-feel`** *(Recommended Default)* | VyOS BGP ToR (1 GB) + BIND9/NTP (2 GB) + **3x Nested ESXi 9.x** (32 GB each = 96 GB) | **99 GB** *(29 GB free headroom!)* | **~150–350 GB Thin** | **True Production Feel:** vSphere HA failover, DRS, live vMotion, 3-node vSAN ESA/OSA, NSX Multi-TEP + eBGP Tier-0 peering, rolling ESXi upgrades |
+| **`vcf-core-minimal`** | VyOS ToR (1 GB) + BIND9/NTP (2 GB) + Single-Host VCF 9.x Core Stack (Simple Mode) | **108 GB** *(20 GB headroom; power off VCF Ops when idle to free 32 GB)* | **~220–450 GB Thin** | Full VCF 9.x Installer Bring-Up, SDDC Manager, VCF Operations, Fleet Management & VCF 5.2 → 9.x in-place upgrades |
+
+> **Why `nested-prod-feel` is so valuable:** With 3 nested ESXi hosts on `SuperComputer` using only **99 GB RAM**, you experience **real multi-host clustering, Maintenance Mode evacuations, BGP ECMP failover, and vSAN rebuilds**—the exact day-to-day operational feel of a multi-rack enterprise datacenter!
+
+---
+
 ## 1. VCF 9.x Simple (Single-Node) Resource Breakdown
 
 VCF 9.x supports a **Simple (Single-Node)** deployment model for non-HA lab/PoC environments. Here is the baseline footprint of each VCF 9.x management component:
