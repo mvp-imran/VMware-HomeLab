@@ -14,7 +14,7 @@ If you have tried building a **VMware Cloud Foundation (VCF) 9.x** or **VCP-VCF*
 To solve both problems—and give engineers a **true enterprise production practice feel** while **saving ~67 GB of RAM** for other workloads—I built and open-sourced two companion GitHub repositories:
 
 - 🧪 **[VMware-HomeLab](https://github.com/mvp-imran/VMware-HomeLab)** — One-Click Terraform Eco Home Lab + Single Admin Input File + VCF 9.x Bring-Up & 5.2 → 9.x Upgrade Guides.
-- 🏢 **[VMware-VCP](https://github.com/mvp-imran/VMware-VCP)** — Enterprise Production VCF 9.x Architecture, Planning Workbook, Upgrade Runbook & 3-2-1-1-0 Ransomware-Resilient Backup/DR.
+- 🏢 **[VMware-VCF-9x](https://github.com/mvp-imran/VMware-VCF-9x)** — Enterprise Production VCF 9.x Architecture, Planning Workbook, Upgrade Runbook & 3-2-1-1-0 Ransomware-Resilient Backup/DR.
 
 ---
 
@@ -82,6 +82,6 @@ Once your base lab is up, both repositories walk you step-by-step through:
 ## Get Started & Contribute
 
 - **Home Lab Repo:** https://github.com/mvp-imran/VMware-HomeLab
-- **Production & VCP Repo:** https://github.com/mvp-imran/VMware-VCP
+- **Production & VCP Repo:** https://github.com/mvp-imran/VMware-VCF-9x
 
 If this saves you hours of homelab setup or helps your VCP-VCF / vExpert journey, drop a ⭐ on GitHub or share your own lab tips via a Pull Request!

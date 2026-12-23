@@ -10,7 +10,7 @@
 [![VCF 9.x](https://img.shields.io/badge/VMware%20Cloud%20Foundation-9.x%20%7C%205.2.x-0091DA?style=for-the-badge&logo=vmware)](https://github.com/mvp-imran/VMware-HomeLab)
 [![Terraform](https://img.shields.io/badge/Terraform-One--Click%20IaC-7B42BC?style=for-the-badge&logo=terraform)](terraform/main.tf)
 
-[⚡ One-Click Start](#-one-click-deployment-3-minutes) • [🏗️ Architecture](#️-architecture-1921681124--existing-adcaddhcp) • [📊 Eco Sizing](#-minimum-capacity-profiles-save-ram-for-other-workloads) • [📚 Guides](#-complete-learning-guides--scripts) • [🏢 Production Companion](https://github.com/mvp-imran/VMware-VCP)
+[⚡ One-Click Start](#-one-click-deployment-3-minutes) • [🏗️ Architecture](#️-architecture-1921681124--existing-adcaddhcp) • [📊 Eco Sizing](#-minimum-capacity-profiles-save-ram-for-other-workloads) • [📚 Guides](#-complete-learning-guides--scripts) • [🏢 Production Companion](https://github.com/mvp-imran/VMware-VCF-9x)
 
 </div>
 
@@ -153,7 +153,7 @@ To let your existing AD/CA/DHCP servers on `192.168.1.0/24` talk directly to you
 <div align="center">
 
 ### 🏢 Ready for Enterprise Production Architecture?
-Check out the companion repository: **[VMware-VCP — Production VCF 9.x Planning, Deployment, Upgrade & Backup/DR Guide](https://github.com/mvp-imran/VMware-VCP)**
+Check out the companion repository: **[VMware-VCF-9x — Production VCF 9.x Planning, Deployment, Upgrade & Backup/DR Guide](https://github.com/mvp-imran/VMware-VCF-9x)**
 
 **Found this helpful for your VMware & vExpert learning journey?**
 ⭐ **Star this repo** • 🍴 **Fork it for your lab** • 💬 **Open an Issue/PR with your tips!**
