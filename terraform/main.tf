@@ -100,7 +100,46 @@ resource "vsphere_virtual_machine" "lab_router" {
 }
 
 ###############################################################################
-# 3. LAB DNS (FORWARD A + REVERSE PTR) & NTP SERVER (Chrony + BIND9)
+# 3A. CONSOLIDATED ENTERPRISE INFRA VM (AD DS + DNS A/PTR + ADCS CA + NTP + SFTP)
+#     Uses only 4 GB RAM & 40 GB Thin Disk — replaces 3-4 separate infra VMs!
+###############################################################################
+
+data "vsphere_virtual_machine" "infra_ad_ca_template" {
+  count         = var.templates_and_media.deploy_infra_ad_ca_vm ? 1 : 0
+  name          = var.templates_and_media.infra_ad_ca_template
+  datacenter_id = data.vsphere_datacenter.dc.id
+}
+
+resource "vsphere_virtual_machine" "infra_ad_ca" {
+  count            = var.templates_and_media.deploy_infra_ad_ca_vm ? 1 : 0
+  name             = "infra-ad-ca01.${var.lab_domain.domain_name}"
+  resource_pool_id = data.vsphere_host.physical.resource_pool_id
+  datastore_id     = data.vsphere_datastore.ds.id
+
+  num_cpus = var.minimum_sizing.infra_ad_ca_vcpu
+  memory   = var.minimum_sizing.infra_ad_ca_ram_mb
+  guest_id = data.vsphere_virtual_machine.infra_ad_ca_template[0].guest_id
+
+  network_interface {
+    network_id   = vsphere_host_port_group.lab_mgmt.id
+    adapter_type = "vmxnet3"
+  }
+
+  disk {
+    label            = "disk0"
+    size             = data.vsphere_virtual_machine.infra_ad_ca_template[0].disks[0].size
+    thin_provisioned = true
+  }
+
+  clone {
+    template_uuid = data.vsphere_virtual_machine.infra_ad_ca_template[0].id
+  }
+
+  wait_for_guest_net_timeout = 0
+}
+
+###############################################################################
+# 3B. OPTIONAL LINUX DNS (FORWARD A + REVERSE PTR) & NTP SERVER (Chrony + BIND9)
 ###############################################################################
 
 data "vsphere_virtual_machine" "dns_template" {
@@ -153,7 +192,7 @@ resource "vsphere_virtual_machine" "lab_dns_ntp" {
 ###############################################################################
 
 resource "vsphere_virtual_machine" "nested_esxi" {
-  count            = (var.lab_profile == "nested-prod-feel" && var.templates_and_media.deploy_nested_esxi) ? length(var.ip_plan.nested_esxi_ips) : 0
+  count            = (contains(["vcf-lean-shared", "nested-prod-feel"], var.lab_profile) && var.templates_and_media.deploy_nested_esxi) ? length(var.ip_plan.nested_esxi_ips) : 0
   name             = format("esxi%02d.%s", count.index + 1, var.lab_domain.domain_name)
   resource_pool_id = data.vsphere_host.physical.resource_pool_id
   datastore_id     = data.vsphere_datastore.ds.id

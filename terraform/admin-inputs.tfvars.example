@@ -4,10 +4,12 @@
 ###############################################################################
 
 # Choose your lab mode:
-#   "nested-prod-feel" -> 3x Nested ESXi (32 GB each) + VyOS BGP ToR + DNS/NTP/CA (~99 GB RAM total)
-#                         Gives TRUE production HA, DRS, vMotion, 3-node vSAN & NSX BGP experience!
-#   "vcf-core-minimal" -> Direct Single-Host VCF 9.x Core Stack (~105 GB allocated) + VyOS + DNS/NTP
-lab_profile = "nested-prod-feel"
+#   "vcf-lean-shared"  -> DEFAULT & LOWEST FOOTPRINT (~53-67 GB RAM; saves 60-75 GB RAM for other workloads!)
+#                         1x Consolidated Windows AD + DNS (A/PTR) + ADCS CA + NTP + SFTP (4 GB)
+#                         + 1x VyOS BGP ToR Router (1 GB) + 3x Lean Nested ESXi 9.x (16 GB each = 48 GB)
+#   "nested-prod-feel" -> 3x Nested ESXi (32 GB each) + VyOS BGP ToR + AD/DNS/CA (~101 GB RAM total)
+#   "vcf-core-minimal" -> Direct Single-Host VCF 9.x Core Stack (~108 GB allocated) + VyOS + AD/DNS/CA
+lab_profile = "vcf-lean-shared"
 
 # 1. Physical Host Connection (SuperComputer)
 physical_host = {
@@ -73,23 +75,27 @@ admin_credentials = {
 # 6. Templates & Media Toggle (Enable only what you have uploaded to datastore)
 templates_and_media = {
   deploy_router_vm         = true
-  router_template_name     = "tmpl-vyos-1.4"                     # Pre-staged VyOS/Ubuntu Router OVA/Template
-  deploy_dns_ntp_vm        = true
-  dns_ntp_template_name    = "tmpl-ubuntu-2404-cloudimg"         # Ubuntu/Photon cloud-init template
-  deploy_nested_esxi       = true                                # Creates 3x Nested ESXi VMs (thin disks)
+  router_template_name     = "tmpl-vyos-1.4"                     # Pre-staged VyOS Router template
+  deploy_infra_ad_ca_vm    = true                                # Consolidated Windows AD + DNS + ADCS CA + NTP + SFTP (4 GB RAM)
+  infra_ad_ca_template     = "tmpl-win2022-core-or-gui"          # Windows Server 2022/2025 template
+  deploy_dns_ntp_vm        = false                               # Set true ONLY if using Linux BIND9 instead of Windows AD/DNS
+  dns_ntp_template_name    = "tmpl-ubuntu-2404-cloudimg"
+  deploy_nested_esxi       = true                                # Creates 3x Lean Nested ESXi VMs (thin disks)
   nested_esxi_iso_path     = "ISO/VMware-VMvisor-Installer-9.x.iso"
-  deploy_vcf_installer_ova = false                               # Set true once VCF 9.x Installer OVA is staged
+  deploy_vcf_installer_ova = false                               # Set true when ready to power on VCF 9.x Installer OVA
   vcf_installer_ova_path   = "C:/ISO/vcf-installer-9.x.ova"
 }
 
-# 7. Minimum / Lowest Capacity Planning (Tuned for 128 GB RAM / 1 TB Thin NVMe)
+# 7. Minimum / Lowest Capacity Planning (Saves ~60-75 GB RAM & ~750 GB Disk on SuperComputer!)
 minimum_sizing = {
   router_vcpu             = 1
-  router_ram_mb           = 1024   # 1 GB RAM (VyOS BGP/NAT Router)
+  router_ram_mb           = 1024   # 1 GB RAM (VyOS BGP/NAT ToR Router)
+  infra_ad_ca_vcpu        = 2
+  infra_ad_ca_ram_mb      = 4096   # 4 GB RAM (AD DS + DNS A/PTR + Enterprise ADCS CA + NTP + SFTP Backup)
   dns_ntp_vcpu            = 2
-  dns_ntp_ram_mb          = 2048   # 2 GB RAM (BIND9 A/PTR + Chrony NTP)
+  dns_ntp_ram_mb          = 2048   # 2 GB RAM (Only used if deploy_dns_ntp_vm = true)
   nested_esxi_vcpu        = 4      # 4 vCPU per Nested ESXi host
-  nested_esxi_ram_mb      = 32768  # 32 GB RAM x 3 hosts = 96 GB (fits in 128 GB with ~29 GB headroom!)
-  nested_esxi_os_gb       = 32     # 32 GB Thin OS boot disk per host
-  nested_esxi_vsan_cap_gb = 250    # 250 GB Thin vSAN ESA NVMe disk per host (~750 GB thin cap, ~120 GB actual used)
+  nested_esxi_ram_mb      = 16384  # 16 GB RAM x 3 hosts = 48 GB (leaves ~75 GB RAM FREE on 128 GB host!)
+  nested_esxi_os_gb       = 16     # 16 GB Thin OS boot disk per host
+  nested_esxi_vsan_cap_gb = 150    # 150 GB Thin vSAN disk per host (~450 GB thin cap, ~80 GB actual used)
 }

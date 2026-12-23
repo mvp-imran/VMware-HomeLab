@@ -61,6 +61,7 @@ flowchart TB
 | [01-homelab-architecture-and-sizing.md](01-homelab-architecture-and-sizing.md) | Hardware reality check & **Minimum/Lowest Capacity Planning** for **128 GB RAM / 1 TB Disk** across both `nested-prod-feel` (~99 GB RAM) and `vcf-core-minimal` (~105 GB RAM). |
 | [02-vcf-9-homelab-deployment-guide.md](02-vcf-9-homelab-deployment-guide.md) | Complete step-by-step **VCF 9.x greenfield deployment** on `SuperComputer`: base prep, DNS/NTP, VCF Installer OVA, single-host `feature.properties` override, Broadcom token depot, bring-up, and post-deploy tuning. |
 | [03-vcf-5.2-to-9.x-homelab-upgrade-guide.md](03-vcf-5.2-to-9.x-homelab-upgrade-guide.md) | Step-by-step **in-place upgrade from VCF 5.2.x to VCF 9.x** in a home lab: snapshot/backup safety net, token auth update, Aria → VCF Operations transition, SDDC Manager, NSX, vCenter, ESXi, and NSX Edge upgrade sequence. |
+| [scripts/setup-ad-dns-ca-sftp.ps1](scripts/setup-ad-dns-ca-sftp.ps1) | **5-in-1 Enterprise Infra Bootstrapper** — configures **Active Directory (AD DS), DNS (A+PTR), Enterprise Root CA (ADCS), NTP, and SFTP Backup Target** in one lean **4 GB RAM** VM! |
 | [scripts/homelab-prereq-check.ps1](scripts/homelab-prereq-check.ps1) | PowerShell pre-flight verification script to test forward/reverse DNS (A & PTR), NTP reachability, and port connectivity before launching VCF Bring-Up or Upgrade. |
 
 ---

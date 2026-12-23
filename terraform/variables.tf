@@ -3,13 +3,13 @@
 ###############################################################################
 
 variable "lab_profile" {
-  description = "Capacity profile: 'nested-prod-feel' (3x Nested ESXi for HA/DRS/vMotion/vSAN/NSX feel, ~99GB RAM) or 'vcf-core-minimal' (Single-host VCF 9.x Installer bring-up, ~105GB RAM)."
+  description = "Capacity profile: 'vcf-lean-shared' (Lowest footprint ~53-67GB RAM leaving 60+GB free on 128GB host; includes AD/DNS/CA/NTP/SFTP + VyOS BGP + 3x 16GB Nested ESXi), 'nested-prod-feel' (3x 32GB Nested ESXi, ~99GB RAM), or 'vcf-core-minimal' (Single-host VCF 9.x Core Stack, ~108GB RAM)."
   type        = string
-  default     = "nested-prod-feel"
+  default     = "vcf-lean-shared"
 
   validation {
-    condition     = contains(["nested-prod-feel", "vcf-core-minimal"], var.lab_profile)
-    error_message = "lab_profile must be either 'nested-prod-feel' or 'vcf-core-minimal'."
+    condition     = contains(["vcf-lean-shared", "nested-prod-feel", "vcf-core-minimal"], var.lab_profile)
+    error_message = "lab_profile must be 'vcf-lean-shared', 'nested-prod-feel', or 'vcf-core-minimal'."
   }
 }
 
@@ -91,6 +91,8 @@ variable "templates_and_media" {
   type = object({
     deploy_router_vm         = bool
     router_template_name     = string
+    deploy_infra_ad_ca_vm    = bool
+    infra_ad_ca_template     = string
     deploy_dns_ntp_vm        = bool
     dns_ntp_template_name    = string
     deploy_nested_esxi       = bool
@@ -101,10 +103,12 @@ variable "templates_and_media" {
 }
 
 variable "minimum_sizing" {
-  description = "Lowest/minimum resource allocations tuned for SuperComputer (128 GB RAM / 1 TB Thin Disk)."
+  description = "Lowest/minimum resource allocations tuned for SuperComputer (128 GB RAM / 1 TB Thin Disk) to leave 60+ GB RAM free for other projects."
   type = object({
     router_vcpu             = number
     router_ram_mb           = number
+    infra_ad_ca_vcpu        = number
+    infra_ad_ca_ram_mb      = number
     dns_ntp_vcpu            = number
     dns_ntp_ram_mb          = number
     nested_esxi_vcpu        = number

@@ -4,16 +4,24 @@ Deploying **VMware Cloud Foundation (VCF) 9.x** on a single physical host with *
 
 ---
 
-## 0. Minimum / Lowest Capacity Profiles (One-Click Terraform `lab_profile`)
+## 0. Minimum / Lowest Capacity Profiles (Save 60–75 GB RAM for Other Projects!)
 
-To deliver a **real enterprise production feel** within **`SuperComputer` (128 GB RAM / 1 TB Thin Disk)**, the Terraform stack (`terraform/admin-inputs.tfvars`) supports two ultra-lean profiles:
+To deliver a **real enterprise production feel** (including **Active Directory, Enterprise CA, DNS, NTP, SFTP Backups, BGP ToR, and 3-Node VCF/vSphere/vSAN/NSX**) while keeping **over half of `SuperComputer` (128 GB RAM / 1 TB Disk) FREE for other projects**, the Terraform stack (`terraform/admin-inputs.tfvars`) supports three profiles:
 
-| Profile (`lab_profile`) | Topology Deployed | Total Allocated RAM | Actual Thin Disk Used | Production Skills Practiced |
-| :--- | :--- | :---: | :---: | :--- |
-| **`nested-prod-feel`** *(Recommended Default)* | VyOS BGP ToR (1 GB) + BIND9/NTP (2 GB) + **3x Nested ESXi 9.x** (32 GB each = 96 GB) | **99 GB** *(29 GB free headroom!)* | **~150–350 GB Thin** | **True Production Feel:** vSphere HA failover, DRS, live vMotion, 3-node vSAN ESA/OSA, NSX Multi-TEP + eBGP Tier-0 peering, rolling ESXi upgrades |
-| **`vcf-core-minimal`** | VyOS ToR (1 GB) + BIND9/NTP (2 GB) + Single-Host VCF 9.x Core Stack (Simple Mode) | **108 GB** *(20 GB headroom; power off VCF Ops when idle to free 32 GB)* | **~220–450 GB Thin** | Full VCF 9.x Installer Bring-Up, SDDC Manager, VCF Operations, Fleet Management & VCF 5.2 → 9.x in-place upgrades |
+| Profile (`lab_profile`) | Topology Deployed | Always-On RAM Used | Free RAM Left on 128 GB Host | Actual Thin Disk Used | Best For |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **`vcf-lean-shared`** *(Default — Lowest Footprint)* | **1x Consolidated Windows AD/DNS/CA/NTP/SFTP** (4 GB) + **VyOS BGP ToR** (1 GB) + **3x Nested ESXi 9.x** (16 GB each = 48 GB) | **53 GB** *(67 GB with vCenter Tiny)* | **61–75 GB FREE!** | **~120–240 GB Thin** *(~760 GB Free!)* | **Sharing `SuperComputer` with other labs** (K8s, AI, DevOps) while practicing 90% of VCF/VCP skills! |
+| **`nested-prod-feel`** | AD/DNS/CA/NTP/SFTP (4 GB) + VyOS BGP ToR (1 GB) + **3x Nested ESXi 9.x** (32 GB each = 96 GB) | **101 GB** | **~27 GB Free** | **~180–350 GB Thin** | Running heavier nested workloads + NSX simultaneously |
+| **`vcf-core-minimal`** | AD/DNS/CA/NTP/SFTP (4 GB) + VyOS ToR (1 GB) + Single-Host VCF 9.x Core Stack (Simple Mode) | **108 GB** | **~20 GB Free** | **~240–450 GB Thin** | Full VCF 9.x Installer Bring-Up & VCF 5.2 → 9.x in-place upgrades |
 
-> **Why `nested-prod-feel` is so valuable:** With 3 nested ESXi hosts on `SuperComputer` using only **99 GB RAM**, you experience **real multi-host clustering, Maintenance Mode evacuations, BGP ECMP failover, and vSAN rebuilds**—the exact day-to-day operational feel of a multi-rack enterprise datacenter!
+### How `vcf-lean-shared` Saves Massive RAM Without Losing Production Realism
+1. **5-in-1 Enterprise Infra VM (`infra-ad-ca01` — Only 4 GB RAM!):** Instead of running separate VMs for AD, DNS, Enterprise CA, NTP, and SFTP Backup, one lean Windows Server VM (configured in one click via `scripts/setup-ad-dns-ca-sftp.ps1`) provides **all 5 production services**:
+   - **Active Directory (AD DS)** for vCenter/VCF Identity Broker/NSX RBAC & LDAPS
+   - **DNS (Forward A + Reverse PTR)** for all VCF/ESXi/NSX records
+   - **Enterprise Root CA (ADCS)** for real **CA-signed certificate replacement** in SDDC Manager, vCenter & NSX
+   - **Authoritative NTP** (`UDP 123`)
+   - **SFTP Server** (`C:\VCF-Backups`) for automated vCenter VAMI (`:5480`), NSX, and SDDC Manager backups
+2. **On-Demand Management Plane Strategy:** Keep the **53 GB core** running (or **67 GB** with vCenter Tiny), and power on **NSX Manager (+16–24 GB)**, **SDDC Manager (+16 GB)**, or **VCF Operations (+16 GB)** *only when practicing that specific module*—then shut them down cleanly so **60–75 GB RAM stays free** for your other workloads!
 
 ---
 
