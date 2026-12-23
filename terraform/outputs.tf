@@ -6,7 +6,7 @@ output "lab_profile_deployed" {
 output "lab_summary" {
   description = "Quick-reference endpoints and next steps after one-click Terraform deployment."
   value = {
-    physical_host     = var.physical_host.hostname
+    physical_host     = nonsensitive(var.physical_host.hostname)
     domain            = var.lab_domain.domain_name
     router_tor_ip     = var.ip_plan.router_ip
     dns_ntp_ip        = var.ip_plan.dns_ntp_ip
