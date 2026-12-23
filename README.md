@@ -1,7 +1,9 @@
 <div align="center">
 
 # 🚀 VMware-HomeLab
+
 ### One-Click Terraform VMware Cloud Foundation (VCF 9.x) & VCP Home Lab
+
 **Minimum Resources • Production Practice Feel • Existing AD / CA / DHCP Ready**
 
 [![GitHub Stars](https://img.shields.io/github/stars/mvp-imran/VMware-HomeLab?style=for-the-badge&logo=github&color=gold)](https://github.com/mvp-imran/VMware-HomeLab/stargazers)
@@ -24,12 +26,12 @@
 
 Pick **one line** (`lab_profile`) inside a single file ([`terraform/admin-inputs.tfvars`](terraform/admin-inputs.tfvars.example)):
 
-| Profile (`lab_profile`) | Topology Deployed | RAM Used | RAM Saved (on 128 GB) | Thin Disk | Best For |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| 🟢 **`vcp-lite-48gb`** | VyOS (1 GB) + **2x Nested ESXi** (12 GB ea) + Existing AD/CA/DHCP | **25 GB** | **~103 GB Free** | ~80–150 GB | 48–64 GB laptops / Core VCP-VVF |
-| ⭐ **`vcp-vcf-eco`** *(Default)* | VyOS BGP ToR (1 GB) + **3x Nested ESXi** (20 GB ea) + Existing AD/CA/DHCP | **61 GB** | **~67 GB Free!** | ~120–250 GB | **Best Balance:** 3-node vSAN, HA/DRS, NSX eBGP, VCF learning + half your RAM saved! |
-| 🔵 **`nested-prod-feel`** | VyOS BGP ToR (1 GB) + **3x Nested ESXi** (32 GB ea) + Existing AD/CA/DHCP | **97 GB** | **~31 GB Free** | ~180–350 GB | Heavy 3-node vSAN ESA + NSX Multi-TEP + Edge Cluster |
-| 🟣 **`vcf-core-minimal`** | VyOS (1 GB) + Single-Host VCF 9.x Core Stack (Simple Mode) | **106 GB** | **~22 GB Free** | ~220–450 GB | Direct VCF 9.x Bring-Up, SDDC Manager & VCF 5.2 → 9.x Upgrades |
+| Profile (`lab_profile`)          | Topology Deployed                                                         |  RAM Used  | RAM Saved (on 128 GB) |  Thin Disk  | Best For                                                                             |
+| :------------------------------- | :------------------------------------------------------------------------ | :--------: | :-------------------: | :---------: | :----------------------------------------------------------------------------------- |
+| 🟢 **`vcp-lite-48gb`**           | VyOS (1 GB) + **2x Nested ESXi** (12 GB ea) + Existing AD/CA/DHCP         | **25 GB**  |   **~103 GB Free**    | ~80–150 GB  | 48–64 GB laptops / Core VCP-VVF                                                      |
+| ⭐ **`vcp-vcf-eco`** _(Default)_ | VyOS BGP ToR (1 GB) + **3x Nested ESXi** (20 GB ea) + Existing AD/CA/DHCP | **61 GB**  |   **~67 GB Free!**    | ~120–250 GB | **Best Balance:** 3-node vSAN, HA/DRS, NSX eBGP, VCF learning + half your RAM saved! |
+| 🔵 **`nested-prod-feel`**        | VyOS BGP ToR (1 GB) + **3x Nested ESXi** (32 GB ea) + Existing AD/CA/DHCP | **97 GB**  |    **~31 GB Free**    | ~180–350 GB | Heavy 3-node vSAN ESA + NSX Multi-TEP + Edge Cluster                                 |
+| 🟣 **`vcf-core-minimal`**        | VyOS (1 GB) + Single-Host VCF 9.x Core Stack (Simple Mode)                | **106 GB** |    **~22 GB Free**    | ~220–450 GB | Direct VCF 9.x Bring-Up, SDDC Manager & VCF 5.2 → 9.x Upgrades                       |
 
 ---
 
@@ -72,14 +74,17 @@ flowchart LR
 ## ⚡ One-Click Deployment (3 Minutes)
 
 ### Step 1 — Clone & Fill ONE Admin Input File
+
 ```powershell
 git clone https://github.com/mvp-imran/VMware-HomeLab.git
 cd VMware-HomeLab
 Copy-Item .\terraform\admin-inputs.tfvars.example .\terraform\admin-inputs.tfvars
 ```
-Edit **`terraform/admin-inputs.tfvars`** with your `SuperComputer` IP, `192.168.1.1` router, and your existing AD/DNS/CA/DHCP/SFTP server IPs *(auto-gitignored so credentials never leak!)*.
+
+Edit **`terraform/admin-inputs.tfvars`** with your `SuperComputer` IP, `192.168.1.1` router, and your existing AD/DNS/CA/DHCP/SFTP server IPs _(auto-gitignored so credentials never leak!)_.
 
 ### Step 2 — Run the One-Click Terraform Script
+
 ```powershell
 # Windows PowerShell
 .\deploy-homelab.ps1
@@ -89,6 +94,7 @@ chmod +x ./deploy-homelab.sh && ./deploy-homelab.sh
 ```
 
 ### Step 3 — Auto-Register Lab DNS (A+PTR) & NSX TEP DHCP Scope on Your Existing AD Server
+
 ```powershell
 # Run once on your existing Windows AD / DNS / DHCP server:
 .\scripts\setup-ad-dns-ca-sftp.ps1 -Domain "homelab.local" -DnsServerIp "192.168.1.10"
@@ -99,11 +105,11 @@ chmod +x ./deploy-homelab.sh && ./deploy-homelab.sh
 
 To let your existing AD/CA/DHCP servers on `192.168.1.0/24` talk directly to your lab VLANs without NAT issues, add static routes on your **`192.168.1.1`** router pointing to VyOS (`192.168.1.250`):
 
-| Destination Subnet | Subnet Mask | Next-Hop Gateway | Purpose |
-| :--- | :--- | :--- | :--- |
-| `192.168.10.0` | `255.255.255.0` | `192.168.1.250` | Lab Management VLAN (ESXi, vCenter, NSX, SDDC) |
-| `192.168.40.0` | `255.255.255.0` | `192.168.1.250` | NSX Host Overlay TEP VLAN (DHCP Relayed) |
-| `192.168.50.0` | `255.255.255.0` | `192.168.1.250` | NSX Edge North-South BGP Uplinks |
+| Destination Subnet | Subnet Mask     | Next-Hop Gateway | Purpose                                        |
+| :----------------- | :-------------- | :--------------- | :--------------------------------------------- |
+| `192.168.10.0`     | `255.255.255.0` | `192.168.1.250`  | Lab Management VLAN (ESXi, vCenter, NSX, SDDC) |
+| `192.168.40.0`     | `255.255.255.0` | `192.168.1.250`  | NSX Host Overlay TEP VLAN (DHCP Relayed)       |
+| `192.168.50.0`     | `255.255.255.0` | `192.168.1.250`  | NSX Edge North-South BGP Uplinks               |
 
 </details>
 
@@ -121,14 +127,16 @@ To let your existing AD/CA/DHCP servers on `192.168.1.0/24` talk directly to you
 
 ## 📚 Complete Learning Guides & Scripts
 
-| Resource | What You Will Master |
-| :--- | :--- |
-| 📄 [01-homelab-architecture-and-sizing.md](01-homelab-architecture-and-sizing.md) | Eco capacity planning (`vcp-lite-48gb` → `vcp-vcf-eco` → `vcf-core-minimal`), thin-provisioning math, NVMe Memory Tiering & IP/VLAN blueprint |
-| 🚀 [02-vcf-9-homelab-deployment-guide.md](02-vcf-9-homelab-deployment-guide.md) | End-to-end **VCF 9.x Bring-Up** on constrained hardware, single-host `feature.properties` override, Broadcom Depot Token & RAM tuning |
-| 🔄 [03-vcf-5.2-to-9.x-homelab-upgrade-guide.md](03-vcf-5.2-to-9.x-homelab-upgrade-guide.md) | Full **VCF 5.2.x → VCF 9.x in-place upgrade** sequence (`Aria → VCF Ops → SDDC Mgr → NSX → vCenter → ESXi → Edges LAST`) |
-| ⚡ [deploy-homelab.ps1](deploy-homelab.ps1) / [deploy-homelab.sh](deploy-homelab.sh) | One-click Terraform wrapper with validation, plan, apply & destroy |
-| 🧩 [scripts/setup-ad-dns-ca-sftp.ps1](scripts/setup-ad-dns-ca-sftp.ps1) | Auto-creates Forward A + Reverse PTR records & NSX VLAN 40 DHCP scope on your existing Windows AD/DNS/DHCP server |
-| ✅ [scripts/homelab-prereq-check.ps1](scripts/homelab-prereq-check.ps1) | Automated pre-flight DNS (A+PTR) & NTP verification script before Bring-Up or Upgrade |
+| Resource                                                                                    | What You Will Master                                                                                                                          |
+| :------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📄 [01-homelab-architecture-and-sizing.md](01-homelab-architecture-and-sizing.md)           | Eco capacity planning (`vcp-lite-48gb` → `vcp-vcf-eco` → `vcf-core-minimal`), thin-provisioning math, NVMe Memory Tiering & IP/VLAN blueprint |
+| 🚀 [02-vcf-9-homelab-deployment-guide.md](02-vcf-9-homelab-deployment-guide.md)             | End-to-end **VCF 9.x Bring-Up** on constrained hardware, single-host `feature.properties` override, Broadcom Depot Token & RAM tuning         |
+| 🔄 [03-vcf-5.2-to-9.x-homelab-upgrade-guide.md](03-vcf-5.2-to-9.x-homelab-upgrade-guide.md) | Full **VCF 5.2.x → VCF 9.x in-place upgrade** sequence (`Aria → VCF Ops → SDDC Mgr → NSX → vCenter → ESXi → Edges LAST`)                      |
+| ⚡ [deploy-homelab.ps1](deploy-homelab.ps1) / [deploy-homelab.sh](deploy-homelab.sh)        | One-click Terraform wrapper with validation, plan, apply & destroy                                                                            |
+| 🧩 [scripts/setup-ad-dns-ca-sftp.ps1](scripts/setup-ad-dns-ca-sftp.ps1)                     | Auto-creates Forward A + Reverse PTR records & NSX VLAN 40 DHCP scope on your existing Windows AD/DNS/DHCP server                             |
+| ✅ [scripts/homelab-prereq-check.ps1](scripts/homelab-prereq-check.ps1)                     | Automated pre-flight DNS (A+PTR) & NTP verification script before Bring-Up or Upgrade                                                         |
+| 📝 [blog/01-eco-vcf-9-homelab-one-click-terraform.md](blog/01-eco-vcf-9-homelab-one-click-terraform.md) | **Article:** Building a Production-Feel VCF 9.x Home Lab in One Click with Terraform (~61 GB RAM)                                            |
+| 🔐 [blog/02-nsx-zero-trust-dfw-and-ebgp-peering.md](blog/02-nsx-zero-trust-dfw-and-ebgp-peering.md) | **Article:** Zero-Trust Micro-Segmentation with NSX DFW & eBGP Tier-0 Peering                                                                 |
 
 ---
 
@@ -153,6 +161,7 @@ To let your existing AD/CA/DHCP servers on `192.168.1.0/24` talk directly to you
 <div align="center">
 
 ### 🏢 Ready for Enterprise Production Architecture?
+
 Check out the companion repository: **[VMware-VCF-9x — Production VCF 9.x Planning, Deployment, Upgrade & Backup/DR Guide](https://github.com/mvp-imran/VMware-VCF-9x)**
 
 **Found this helpful for your VMware & vExpert learning journey?**
