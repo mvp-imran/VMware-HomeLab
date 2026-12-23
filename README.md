@@ -137,6 +137,7 @@ To let your existing AD/CA/DHCP servers on `192.168.1.0/24` talk directly to you
 | ✅ [scripts/homelab-prereq-check.ps1](scripts/homelab-prereq-check.ps1)                     | Automated pre-flight DNS (A+PTR) & NTP verification script before Bring-Up or Upgrade                                                         |
 | 📝 [blog/01-eco-vcf-9-homelab-one-click-terraform.md](blog/01-eco-vcf-9-homelab-one-click-terraform.md) | **Article:** Building a Production-Feel VCF 9.x Home Lab in One Click with Terraform (~61 GB RAM)                                            |
 | 🔐 [blog/02-nsx-zero-trust-dfw-and-ebgp-peering.md](blog/02-nsx-zero-trust-dfw-and-ebgp-peering.md) | **Article:** Zero-Trust Micro-Segmentation with NSX DFW & eBGP Tier-0 Peering                                                                 |
+| 🎓 [blog/03-why-vmug-advantage-is-essential-for-vcf-homelabs.md](blog/03-why-vmug-advantage-is-essential-for-vcf-homelabs.md) | **Article:** Why VMUG Advantage Is the #1 Investment for VCF 9.x Home Labs & VCP Certification                                                |
 
 ---
 
