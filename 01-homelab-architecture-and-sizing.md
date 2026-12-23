@@ -4,24 +4,18 @@ Deploying **VMware Cloud Foundation (VCF) 9.x** on a single physical host with *
 
 ---
 
-## 0. Minimum / Lowest Capacity Profiles (Save 60–75 GB RAM for Other Projects!)
+## 0. Minimum / Lowest Capacity Profiles (One-Click Terraform `lab_profile`)
 
-To deliver a **real enterprise production feel** (including **Active Directory, Enterprise CA, DNS, NTP, SFTP Backups, BGP ToR, and 3-Node VCF/vSphere/vSAN/NSX**) while keeping **over half of `SuperComputer` (128 GB RAM / 1 TB Disk) FREE for other projects**, the Terraform stack (`terraform/admin-inputs.tfvars`) supports three profiles:
+To deliver a **real enterprise production feel** while **saving maximum RAM & disk for your other workloads** on **`SuperComputer` (128 GB RAM / 1 TB Thin Disk)**, the single Admin Input file (`terraform/admin-inputs.tfvars`) supports **4 eco-to-full profiles** and **reuses your existing AD, DNS, Enterprise CA, DHCP, NTP, and SFTP servers (0 GB extra RAM!)**:
 
-| Profile (`lab_profile`) | Topology Deployed | Always-On RAM Used | Free RAM Left on 128 GB Host | Actual Thin Disk Used | Best For |
+| Profile (`lab_profile`) | Topology Deployed | Total Allocated RAM | RAM Saved on 128 GB Host | Actual Thin Disk Used | Production Skills Practiced |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **`vcf-lean-shared`** *(Default — Lowest Footprint)* | **1x Consolidated Windows AD/DNS/CA/NTP/SFTP** (4 GB) + **VyOS BGP ToR** (1 GB) + **3x Nested ESXi 9.x** (16 GB each = 48 GB) | **53 GB** *(67 GB with vCenter Tiny)* | **61–75 GB FREE!** | **~120–240 GB Thin** *(~760 GB Free!)* | **Sharing `SuperComputer` with other labs** (K8s, AI, DevOps) while practicing 90% of VCF/VCP skills! |
-| **`nested-prod-feel`** | AD/DNS/CA/NTP/SFTP (4 GB) + VyOS BGP ToR (1 GB) + **3x Nested ESXi 9.x** (32 GB each = 96 GB) | **101 GB** | **~27 GB Free** | **~180–350 GB Thin** | Running heavier nested workloads + NSX simultaneously |
-| **`vcf-core-minimal`** | AD/DNS/CA/NTP/SFTP (4 GB) + VyOS ToR (1 GB) + Single-Host VCF 9.x Core Stack (Simple Mode) | **108 GB** | **~20 GB Free** | **~240–450 GB Thin** | Full VCF 9.x Installer Bring-Up & VCF 5.2 → 9.x in-place upgrades |
+| **`vcp-lite-48gb`** *(Ultra-Low)* | VyOS ToR (1 GB) + **2x Nested ESXi** (12 GB each) + Existing AD/CA/DHCP | **25 GB** | **~103 GB Free** | **~80–150 GB Thin** | Core VCP-VVF: vCenter, HA, DRS, vMotion, vDS, vLCM (runs even on 48–64 GB laptops!) |
+| **`vcp-vcf-eco`** *(Recommended Default)* | VyOS BGP ToR (1 GB) + **3x Nested ESXi 9.x** (20 GB each) + Existing AD/CA/DHCP | **61 GB** | **~67 GB Free!** | **~120–250 GB Thin** | **Best Balance:** 3-node vSAN, HA/DRS/vMotion, NSX + eBGP ToR (`192.168.1.1` WAN), DHCP Relay, Enterprise CA, VCF learning — while keeping half your RAM free! |
+| **`nested-prod-feel`** *(Heavy Lab)* | VyOS BGP ToR (1 GB) + **3x Nested ESXi 9.x** (32 GB each) + Existing AD/CA/DHCP | **97 GB** | **~31 GB Free** | **~180–350 GB Thin** | Full 3-node vSAN ESA + NSX Multi-TEP + Edge Cluster + Tanzu/VKS workloads |
+| **`vcf-core-minimal`** *(Direct VCF 9.x)* | VyOS ToR (1 GB) + Single-Host VCF 9.x Core Stack (Simple Mode) + Existing Infra | **106 GB** | **~22 GB Free** | **~220–450 GB Thin** | Full VCF 9.x Installer Bring-Up, SDDC Manager, VCF Operations, Fleet Management & VCF 5.2 → 9.x upgrades |
 
-### How `vcf-lean-shared` Saves Massive RAM Without Losing Production Realism
-1. **5-in-1 Enterprise Infra VM (`infra-ad-ca01` — Only 4 GB RAM!):** Instead of running separate VMs for AD, DNS, Enterprise CA, NTP, and SFTP Backup, one lean Windows Server VM (configured in one click via `scripts/setup-ad-dns-ca-sftp.ps1`) provides **all 5 production services**:
-   - **Active Directory (AD DS)** for vCenter/VCF Identity Broker/NSX RBAC & LDAPS
-   - **DNS (Forward A + Reverse PTR)** for all VCF/ESXi/NSX records
-   - **Enterprise Root CA (ADCS)** for real **CA-signed certificate replacement** in SDDC Manager, vCenter & NSX
-   - **Authoritative NTP** (`UDP 123`)
-   - **SFTP Server** (`C:\VCF-Backups`) for automated vCenter VAMI (`:5480`), NSX, and SDDC Manager backups
-2. **On-Demand Management Plane Strategy:** Keep the **53 GB core** running (or **67 GB** with vCenter Tiny), and power on **NSX Manager (+16–24 GB)**, **SDDC Manager (+16 GB)**, or **VCF Operations (+16 GB)** *only when practicing that specific module*—then shut them down cleanly so **60–75 GB RAM stays free** for your other workloads!
+> **Home Network Integration (`192.168.1.1/24`):** VyOS (`rtr01`) attaches `eth0` to `192.168.1.250/24` with default gateway `192.168.1.1` (your Internet Router), relays DHCP for VLAN 40 (NSX Host TEPs) to your existing DHCP server, and routes cleanly between your existing AD/CA/DHCP servers on `192.168.1.0/24` and the isolated lab VLANs `10/20/30/40/50`.
 
 ---
 

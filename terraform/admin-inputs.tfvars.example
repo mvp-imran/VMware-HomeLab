@@ -1,39 +1,55 @@
 ###############################################################################
-# ONE-CLICK ADMIN INPUT FILE (Copy to admin-inputs.tfvars and fill your values)
-# Tailored for: SuperComputer (128 GB RAM | 1 TB Thin NVMe Disk)
+# SINGLE ADMIN INPUT FILE — Copy to admin-inputs.tfvars and fill your values!
+# Tailored for: SuperComputer (128 GB RAM | 1 TB Thin NVMe)
+# Internet Router: 192.168.1.1/24 | Reuses Existing AD, CA, DHCP, NTP & SFTP
 ###############################################################################
 
-# Choose your lab mode:
-#   "vcf-lean-shared"  -> DEFAULT & LOWEST FOOTPRINT (~53-67 GB RAM; saves 60-75 GB RAM for other workloads!)
-#                         1x Consolidated Windows AD + DNS (A/PTR) + ADCS CA + NTP + SFTP (4 GB)
-#                         + 1x VyOS BGP ToR Router (1 GB) + 3x Lean Nested ESXi 9.x (16 GB each = 48 GB)
-#   "nested-prod-feel" -> 3x Nested ESXi (32 GB each) + VyOS BGP ToR + AD/DNS/CA (~101 GB RAM total)
-#   "vcf-core-minimal" -> Direct Single-Host VCF 9.x Core Stack (~108 GB allocated) + VyOS + AD/DNS/CA
-lab_profile = "vcf-lean-shared"
+# 1. Choose Your Minimum Capacity Profile:
+#    "vcp-vcf-eco"      -> (DEFAULT) 3x Nested ESXi (20GB each) + VyOS (1GB) = 61 GB RAM total!
+#                          Saves ~67 GB RAM on SuperComputer for your other workloads/VMs!
+#    "vcp-lite-48gb"    -> 2x Nested ESXi (12GB each) + VyOS (1GB) = 25 GB RAM (runs on 48GB PCs!)
+#    "nested-prod-feel" -> 3x Nested ESXi (32GB each) + VyOS (1GB) = 97 GB RAM (Heavy NSX + vSAN)
+#    "vcf-core-minimal" -> Direct Single-Host VCF 9.x Core Stack (~106 GB allocated)
+lab_profile = "vcp-vcf-eco"
 
-# 1. Physical Host Connection (SuperComputer)
+# 2. Physical Host Connection (SuperComputer)
 physical_host = {
   hostname             = "SuperComputer"
-  ip_or_fqdn           = "192.168.1.50"        # <-- Replace with your SuperComputer ESXi/vCenter IP
+  ip_or_fqdn           = "192.168.1.50"        # <-- Your SuperComputer ESXi/vCenter IP on 192.168.1.0/24
   username             = "root"                # <-- Or administrator@vsphere.local
   password             = "CHANGE_ME_STRONG_PW" # <-- Never commit real passwords to Git!
   allow_unverified_ssl = true
-  datacenter           = "ha-datacenter"       # <-- Use "ha-datacenter" for standalone ESXi
-  datastore            = "datastore1"          # <-- Your 1 TB NVMe Thin Datastore name
-  vswitch_name         = "vSwitch0"            # <-- Physical/Internal vSwitch for Lab Trunk
-  uplink_network       = "VM Network"          # <-- External/Home LAN network for NAT internet
+  datacenter           = "ha-datacenter"       # <-- "ha-datacenter" for standalone ESXi
+  datastore            = "datastore1"          # <-- Your 1 TB NVMe Thin Datastore
+  vswitch_name         = "vSwitch0"            # <-- vSwitch for Lab Trunk & Mgmt
+  uplink_network       = "VM Network"          # <-- Connected to your 192.168.1.0/24 Home LAN
 }
 
-# 2. Lab Domain, Upstream DNS/NTP & BGP ASNs (Production ToR Simulation)
-lab_domain = {
-  domain_name  = "homelab.local"
-  upstream_dns = "1.1.1.1"
-  upstream_ntp = "pool.ntp.org"
-  bgp_asn_tor  = 65000 # Simulated Physical ToR Switch ASN (VyOS)
-  bgp_asn_nsx  = 65001 # NSX Tier-0 Gateway ASN
+# 3. Home / Office Internet Router (WAN Uplink)
+wan_network = {
+  internet_router_ip = "192.168.1.1"     # <-- Your Internet Router Gateway
+  wan_subnet_cidr    = "192.168.1.0/24"  # <-- Home LAN subnet
+  router_wan_ip_cidr = "192.168.1.250/24" # <-- Static WAN IP assigned to Lab VyOS Router
 }
 
-# 3. Production-Style VLAN & Subnet Blueprint (MTU 9000 on Storage & Overlay)
+# 4. EXISTING Infrastructure Services (Zero Extra RAM Used — Reuses Your AD/CA/DHCP!)
+#    Set use_existing_infra = false ONLY if you want Terraform to deploy a fresh Linux DNS/NTP VM.
+existing_infra = {
+  use_existing_infra = true                 # <-- TRUE = Plug directly into your existing AD/CA/DHCP!
+  ad_domain          = "homelab.local"      # <-- Your existing Active Directory domain
+  ad_dc_ip           = "192.168.1.10"       # <-- Your existing AD Domain Controller IP
+  dns_server_ip      = "192.168.1.10"       # <-- Your existing DNS Server IP (Forward A + Reverse PTR)
+  secondary_dns_ip   = "192.168.1.1"        # <-- Fallback DNS (Internet Router / 1.1.1.1)
+  ca_server_fqdn     = "ca01.homelab.local" # <-- Your existing Enterprise CA (ADCS) FQDN
+  ca_server_ip       = "192.168.1.10"       # <-- Your existing Enterprise CA IP
+  dhcp_server_ip     = "192.168.1.10"       # <-- Your existing DHCP Server IP (VyOS relays VLAN 40/10!)
+  ntp_server_ip      = "192.168.1.10"       # <-- Your existing NTP Server (AD PDC / Router)
+  sftp_backup_ip     = "192.168.1.15"       # <-- Your existing SFTP Backup Server for vCenter/SDDC/NSX
+  bgp_asn_tor        = 65000                # <-- Simulated Physical ToR Switch ASN (VyOS)
+  bgp_asn_nsx        = 65001                # <-- NSX Tier-0 Gateway ASN
+}
+
+# 5. Production-Style Isolated Lab VLANs (Routed via VyOS 192.168.1.250 -> 192.168.1.1)
 networks = {
   mgmt_vlan        = 10
   mgmt_cidr        = "192.168.10.0/24"
@@ -52,10 +68,9 @@ networks = {
   edge_uplink_gw   = "192.168.50.1"
 }
 
-# 4. Static IP Plan (Auto-injected into DNS A + PTR records via Cloud-Init!)
+# 6. Static IP Plan (Run scripts/setup-ad-dns-ca-sftp.ps1 to auto-add to your existing AD DNS!)
 ip_plan = {
-  router_ip        = "192.168.10.1"
-  dns_ntp_ip       = "192.168.10.2"
+  router_mgmt_ip   = "192.168.10.1"
   nested_esxi_ips  = ["192.168.10.11", "192.168.10.12", "192.168.10.13"]
   vcf_installer_ip = "192.168.10.20"
   vcenter_ip       = "192.168.10.21"
@@ -66,36 +81,29 @@ ip_plan = {
   vcf_collector_ip = "192.168.10.26"
 }
 
-# 5. Lab Admin Credentials (VCF 9.x requires 15+ chars, upper/lower/number/special)
+# 7. Lab Admin Credentials (VCF 9.x requires 15+ chars, upper/lower/digit/special)
 admin_credentials = {
   ssh_public_key     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... your-key@homelab"
   lab_admin_password = "VcfLab!2026#StrongPass"
 }
 
-# 6. Templates & Media Toggle (Enable only what you have uploaded to datastore)
+# 8. Templates & Media Toggle
 templates_and_media = {
   deploy_router_vm         = true
-  router_template_name     = "tmpl-vyos-1.4"                     # Pre-staged VyOS Router template
-  deploy_infra_ad_ca_vm    = true                                # Consolidated Windows AD + DNS + ADCS CA + NTP + SFTP (4 GB RAM)
-  infra_ad_ca_template     = "tmpl-win2022-core-or-gui"          # Windows Server 2022/2025 template
-  deploy_dns_ntp_vm        = false                               # Set true ONLY if using Linux BIND9 instead of Windows AD/DNS
-  dns_ntp_template_name    = "tmpl-ubuntu-2404-cloudimg"
-  deploy_nested_esxi       = true                                # Creates 3x Lean Nested ESXi VMs (thin disks)
+  router_template_name     = "tmpl-vyos-1.4"                     # Lightweight 1 GB VyOS Router template
+  dns_ntp_template_name    = "tmpl-ubuntu-2404-cloudimg"         # Only used if use_existing_infra = false
+  deploy_nested_esxi       = true                                # Deploys thin Nested ESXi cluster
   nested_esxi_iso_path     = "ISO/VMware-VMvisor-Installer-9.x.iso"
-  deploy_vcf_installer_ova = false                               # Set true when ready to power on VCF 9.x Installer OVA
+  deploy_vcf_installer_ova = false                               # Set true when VCF 9.x Installer OVA is ready
   vcf_installer_ova_path   = "C:/ISO/vcf-installer-9.x.ova"
 }
 
-# 7. Minimum / Lowest Capacity Planning (Saves ~60-75 GB RAM & ~750 GB Disk on SuperComputer!)
+# 9. Minimum / Eco Capacity Planning (Saves ~67 GB RAM on SuperComputer 128 GB!)
 minimum_sizing = {
   router_vcpu             = 1
-  router_ram_mb           = 1024   # 1 GB RAM (VyOS BGP/NAT ToR Router)
-  infra_ad_ca_vcpu        = 2
-  infra_ad_ca_ram_mb      = 4096   # 4 GB RAM (AD DS + DNS A/PTR + Enterprise ADCS CA + NTP + SFTP Backup)
-  dns_ntp_vcpu            = 2
-  dns_ntp_ram_mb          = 2048   # 2 GB RAM (Only used if deploy_dns_ntp_vm = true)
-  nested_esxi_vcpu        = 4      # 4 vCPU per Nested ESXi host
-  nested_esxi_ram_mb      = 16384  # 16 GB RAM x 3 hosts = 48 GB (leaves ~75 GB RAM FREE on 128 GB host!)
-  nested_esxi_os_gb       = 16     # 16 GB Thin OS boot disk per host
-  nested_esxi_vsan_cap_gb = 150    # 150 GB Thin vSAN disk per host (~450 GB thin cap, ~80 GB actual used)
+  router_ram_mb           = 1024  # 1 GB RAM (VyOS BGP ToR + DHCP Relay + NAT)
+  nested_esxi_vcpu        = 4     # 4 vCPU per Nested ESXi
+  nested_esxi_ram_mb      = 20480 # 20 GB x 3 hosts = 60 GB RAM (leaves ~67 GB FREE on 128 GB SuperComputer!)
+  nested_esxi_os_gb       = 24    # 24 GB Thin OS boot disk
+  nested_esxi_vsan_cap_gb = 200   # 200 GB Thin vSAN NVMe disk (~600 GB thin cap, ~90–180 GB actual used)
 }

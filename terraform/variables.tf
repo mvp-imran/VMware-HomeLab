@@ -1,20 +1,21 @@
 ###############################################################################
 # SINGLE ADMIN INPUT SCHEMA — VMware-HomeLab One-Click Terraform Deployment
+# Supports Existing AD/DNS/CA/DHCP/NTP/SFTP Infra + Eco Minimum Sizing
 ###############################################################################
 
 variable "lab_profile" {
-  description = "Capacity profile: 'vcf-lean-shared' (Lowest footprint ~53-67GB RAM leaving 60+GB free on 128GB host; includes AD/DNS/CA/NTP/SFTP + VyOS BGP + 3x 16GB Nested ESXi), 'nested-prod-feel' (3x 32GB Nested ESXi, ~99GB RAM), or 'vcf-core-minimal' (Single-host VCF 9.x Core Stack, ~108GB RAM)."
+  description = "Capacity profile: 'vcp-vcf-eco' (Default: 3x20GB Nested ESXi = 61GB RAM, saves ~67GB RAM!), 'vcp-lite-48gb' (2x12GB = 25GB), 'nested-prod-feel' (3x32GB = 97GB), or 'vcf-core-minimal' (Single-host VCF 9.x)."
   type        = string
-  default     = "vcf-lean-shared"
+  default     = "vcp-vcf-eco"
 
   validation {
-    condition     = contains(["vcf-lean-shared", "nested-prod-feel", "vcf-core-minimal"], var.lab_profile)
-    error_message = "lab_profile must be 'vcf-lean-shared', 'nested-prod-feel', or 'vcf-core-minimal'."
+    condition     = contains(["vcp-lite-48gb", "vcp-vcf-eco", "nested-prod-feel", "vcf-core-minimal"], var.lab_profile)
+    error_message = "lab_profile must be one of: 'vcp-lite-48gb', 'vcp-vcf-eco', 'nested-prod-feel', 'vcf-core-minimal'."
   }
 }
 
 variable "physical_host" {
-  description = "Base physical host (SuperComputer: 128 GB RAM / 1 TB Disk) connection & target inventory."
+  description = "Base physical host (SuperComputer: 128 GB RAM / 1 TB Disk) connection & inventory."
   type = object({
     hostname             = string
     ip_or_fqdn           = string
@@ -29,14 +30,30 @@ variable "physical_host" {
   sensitive = true
 }
 
-variable "lab_domain" {
-  description = "Internal lab DNS domain, upstream DNS, NTP, and gateway settings."
+variable "wan_network" {
+  description = "Home/Office Internet Router & WAN uplink network (Default: 192.168.1.1/24)."
   type = object({
-    domain_name  = string
-    upstream_dns = string
-    upstream_ntp = string
-    bgp_asn_tor  = number
-    bgp_asn_nsx  = number
+    internet_router_ip = string
+    wan_subnet_cidr    = string
+    router_wan_ip_cidr = string
+  })
+}
+
+variable "existing_infra" {
+  description = "Integrate your EXISTING AD, DNS, Enterprise CA, DHCP, NTP & SFTP servers (0 GB extra RAM used!)."
+  type = object({
+    use_existing_infra = bool
+    ad_domain          = string
+    ad_dc_ip           = string
+    dns_server_ip      = string
+    secondary_dns_ip   = string
+    ca_server_fqdn     = string
+    ca_server_ip       = string
+    dhcp_server_ip     = string
+    ntp_server_ip      = string
+    sftp_backup_ip     = string
+    bgp_asn_tor        = number
+    bgp_asn_nsx        = number
   })
 }
 
@@ -62,10 +79,9 @@ variable "networks" {
 }
 
 variable "ip_plan" {
-  description = "Static IP assignments for lab infrastructure, nested ESXi hosts, and VCF 9.x management plane."
+  description = "Static IP assignments for lab router, nested ESXi hosts, and VCF 9.x management plane."
   type = object({
-    router_ip        = string
-    dns_ntp_ip       = string
+    router_mgmt_ip   = string
     nested_esxi_ips  = list(string)
     vcf_installer_ip = string
     vcenter_ip       = string
@@ -87,13 +103,10 @@ variable "admin_credentials" {
 }
 
 variable "templates_and_media" {
-  description = "Paths or VM template names on SuperComputer datastore for automated deployment."
+  description = "Paths or VM template names on SuperComputer datastore for automated one-click deployment."
   type = object({
     deploy_router_vm         = bool
     router_template_name     = string
-    deploy_infra_ad_ca_vm    = bool
-    infra_ad_ca_template     = string
-    deploy_dns_ntp_vm        = bool
     dns_ntp_template_name    = string
     deploy_nested_esxi       = bool
     nested_esxi_iso_path     = string
@@ -103,14 +116,10 @@ variable "templates_and_media" {
 }
 
 variable "minimum_sizing" {
-  description = "Lowest/minimum resource allocations tuned for SuperComputer (128 GB RAM / 1 TB Thin Disk) to leave 60+ GB RAM free for other projects."
+  description = "Minimum/Lowest resource overrides (set null or adjust to tune RAM/Disk savings)."
   type = object({
     router_vcpu             = number
     router_ram_mb           = number
-    infra_ad_ca_vcpu        = number
-    infra_ad_ca_ram_mb      = number
-    dns_ntp_vcpu            = number
-    dns_ntp_ram_mb          = number
     nested_esxi_vcpu        = number
     nested_esxi_ram_mb      = number
     nested_esxi_os_gb       = number

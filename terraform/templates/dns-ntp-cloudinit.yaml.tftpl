@@ -41,7 +41,7 @@ write_files:
       $TTL 604800
       @ IN SOA dns01.${domain_name}. admin.${domain_name}. ( 2026122301 604800 86400 2419200 604800 )
       @ IN NS dns01.${domain_name}.
-      rtr01          IN A ${ip_plan.router_ip}
+      rtr01          IN A ${ip_plan.router_mgmt_ip}
       dns01          IN A ${dns_ip}
       esxi01         IN A ${ip_plan.nested_esxi_ips[0]}
       esxi02         IN A ${ip_plan.nested_esxi_ips[1]}

@@ -1,6 +1,9 @@
 #cloud-config
-# Simulated Enterprise ToR Switch & Router (VyOS: VLANs 10/20/30/40/50 + NAT + eBGP)
-# Gives genuine Production North-South BGP peering for NSX Tier-0 Gateways!
+# Simulated Enterprise ToR Switch & Router (VyOS)
+# - Static WAN Uplink to Home Internet Router (${internet_router_ip})
+# - Production VLANs 10/20/30/40/50 with MTU 9000 on Storage & NSX Overlay
+# - DHCP Relay to Existing DHCP Server (${dhcp_server_ip}) for VLAN 40 Host TEPs
+# - eBGP ASN ${bgp_asn_tor} for NSX Tier-0 North-South Peering
 hostname: rtr01
 fqdn: rtr01.${domain_name}
 
@@ -16,13 +19,19 @@ write_files:
       configure
       set system host-name 'rtr01'
       set system domain-name '${domain_name}'
-      set system name-server '${upstream_dns}'
+      set system name-server '${dns_server_ip}'
 
-      # External WAN (eth0) via DHCP + Masquerade NAT for Lab Internet
-      set interfaces ethernet eth0 address 'dhcp'
+      # External WAN (eth0) -> Connected to Home LAN (192.168.1.0/24) & Internet Router (${internet_router_ip})
+      set interfaces ethernet eth0 address '${router_wan_ip_cidr}'
+      set protocols static route 0.0.0.0/0 next-hop '${internet_router_ip}'
+
+      # Masquerade NAT for Lab Internet Access (outbound via eth0)
       set nat source rule 100 outbound-interface name 'eth0'
-      set nat source rule 100 source address '192.168.0.0/16'
+      set nat source rule 100 source address '192.168.10.0/24'
       set nat source rule 100 translation address 'masquerade'
+      set nat source rule 110 outbound-interface name 'eth0'
+      set nat source rule 110 source address '192.168.50.0/24'
+      set nat source rule 110 translation address 'masquerade'
 
       # Production VLAN Sub-Interfaces on Trunk (eth1) with MTU 9000 on Storage/Overlay
       set interfaces ethernet eth1 mtu '9000'
@@ -35,6 +44,15 @@ write_files:
       set interfaces ethernet eth1 vif ${networks.overlay_vlan} mtu '9000'
       set interfaces ethernet eth1 vif ${networks.edge_uplink_vlan} address '${networks.edge_uplink_gw}/24'
       set interfaces ethernet eth1 vif ${networks.edge_uplink_vlan} mtu '9000'
+
+%{ if use_existing_infra ~}
+      # DHCP Relay to Existing Windows/Linux DHCP Server (${dhcp_server_ip})
+      # Allows NSX Host TEPs (VLAN 40) & Lab Management (VLAN 10) to lease IPs automatically!
+      set service dhcp-relay server '${dhcp_server_ip}'
+      set service dhcp-relay listen-interface 'eth1.${networks.overlay_vlan}'
+      set service dhcp-relay listen-interface 'eth1.${networks.mgmt_vlan}'
+      set service dhcp-relay upstream-interface 'eth0'
+%{ endif ~}
 
       # Simulated Datacenter ToR eBGP for NSX Tier-0 North-South Peering
       set protocols bgp system-as '${bgp_asn_tor}'

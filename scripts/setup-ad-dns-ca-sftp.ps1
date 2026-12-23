@@ -1,111 +1,120 @@
 <#
 .SYNOPSIS
-    One-Click Enterprise Infrastructure Bootstrapper for VCF Home Lab (4 GB RAM VM).
+    One-Click Existing Windows AD / DNS / DHCP / CA / SFTP Integration Script for VMware-HomeLab.
 .DESCRIPTION
-    Run inside your consolidated Windows Server 2022/2025 VM (infra-ad-ca01) to install
-    and configure all 5 required enterprise VCF services in a single minimal VM:
-      1. Active Directory Domain Services (AD DS)
-      2. Enterprise DNS (Forward A + Reverse PTR zones for all VCF/ESXi/NSX hosts)
-      3. Enterprise Certificate Authority (ADCS Root CA + Web Enrollment for SDDC Manager)
-      4. Authoritative NTP Server (W32Time)
-      5. OpenSSH SFTP Server (for vCenter VAMI, NSX, and SDDC Manager Backups)
+    Run this script on your EXISTING Windows Active Directory / DNS / DHCP / CA server
+    (e.g., on 192.168.1.10) to automatically prepare everything required by VCF 9.x & VCP Home Lab:
+      1. Creates Forward Lookup Zone (if missing) and all Lab A records.
+      2. Creates Reverse Lookup Zone (192.168.10.0/24) and matching PTR records.
+      3. Creates the NSX Host Overlay TEP DHCP Scope (VLAN 40: 192.168.40.50-192.168.40.150).
+      4. Verifies Enterprise CA (CertSvc) & OpenSSH/SFTP Backup readiness.
 .EXAMPLE
-    # Step 1: Promote AD DS + DNS (reboots once)
-    .\setup-ad-dns-ca-sftp.ps1 -Phase PromoteAD -DomainName "homelab.local" -NetbiosName "HOMELAB"
-
-    # Step 2 (After reboot): Configure DNS Records, Enterprise CA, NTP & SFTP
-    .\setup-ad-dns-ca-sftp.ps1 -Phase ConfigureServices -DomainName "homelab.local"
+    .\setup-ad-dns-ca-sftp.ps1 -Domain "homelab.local" -DnsServerIp "192.168.1.10"
 #>
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [ValidateSet("PromoteAD", "ConfigureServices")]
-    [string]$Phase,
+    [Parameter(Mandatory = $false)]
+    [string]$Domain = "homelab.local",
 
     [Parameter(Mandatory = $false)]
-    [string]$DomainName = "homelab.local",
+    [string]$DnsServerIp = "192.168.1.10",
 
     [Parameter(Mandatory = $false)]
-    [string]$NetbiosName = "HOMELAB",
+    [string]$MgmtSubnet = "192.168.10.0/24",
 
     [Parameter(Mandatory = $false)]
-    [string]$NetworkPrefix = "192.168.10",
-
-    [Parameter(Mandatory = $false)]
-    [string]$UpstreamNtp = "pool.ntp.org"
+    [switch]$CreateNsxTepDhcpScope = $true
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 
-if ($Phase -eq "PromoteAD") {
-    Write-Host "[1/2] Installing AD-Domain-Services, DNS, and ADCS-Cert-Authority roles..." -ForegroundColor Cyan
-    Install-WindowsFeature -Name AD-Domain-Services, DNS, ADCS-Cert-Authority, ADCS-Web-Enrollment -IncludeManagementTools
+Write-Host "======================================================================" -ForegroundColor Cyan
+Write-Host "  VMware-HomeLab | Existing AD / DNS / DHCP / CA / SFTP Integrator" -ForegroundColor Cyan
+Write-Host "======================================================================" -ForegroundColor Cyan
 
-    Write-Host "[2/2] Promoting new Active Directory Forest ($DomainName)..." -ForegroundColor Cyan
-    Write-Host "You will be prompted for a SafeModeAdministratorPassword (DSRM)." -ForegroundColor Yellow
-    Install-ADDSForest `
-        -DomainName $DomainName `
-        -DomainNetbiosName $NetbiosName `
-        -InstallDns:$true `
-        -Force:$true
-    exit 0
+# Lab DNS Records matching terraform/admin-inputs.tfvars
+$DnsRecords = @(
+    @{ Host = "rtr01";         IP = "192.168.10.1"  },
+    @{ Host = "esxi01";        IP = "192.168.10.11" },
+    @{ Host = "esxi02";        IP = "192.168.10.12" },
+    @{ Host = "esxi03";        IP = "192.168.10.13" },
+    @{ Host = "vcf-installer"; IP = "192.168.10.20" },
+    @{ Host = "vc01";          IP = "192.168.10.21" },
+    @{ Host = "nsxmgr01";      IP = "192.168.10.22" },
+    @{ Host = "sddc01";        IP = "192.168.10.23" },
+    @{ Host = "vcfops01";      IP = "192.168.10.24" },
+    @{ Host = "vcffleet01";    IP = "192.168.10.25" },
+    @{ Host = "vcfcoll01";     IP = "192.168.10.26" }
+)
+
+# 1. Forward & Reverse DNS Zones + Records
+if (Get-Module -ListAvailable -Name DnsServer) {
+    Import-Module DnsServer
+    Write-Host "`n[1/4] Configuring Forward & Reverse DNS Zones ($Domain & $MgmtSubnet)..." -ForegroundColor Yellow
+
+    if (-not (Get-DnsServerZone -Name $Domain -ErrorAction SilentlyContinue)) {
+        Add-DnsServerPrimaryZone -Name $Domain -ReplicationScope Domain
+        Write-Host "  + Created Forward Zone: $Domain" -ForegroundColor Green
+    }
+
+    if (-not (Get-DnsServerZone -Name "10.168.192.in-addr.arpa" -ErrorAction SilentlyContinue)) {
+        Add-DnsServerPrimaryZone -NetworkID $MgmtSubnet -ReplicationScope Domain
+        Write-Host "  + Created Reverse Zone: 10.168.192.in-addr.arpa" -ForegroundColor Green
+    }
+
+    foreach ($Rec in $DnsRecords) {
+        $Existing = Get-DnsServerResourceRecord -ZoneName $Domain -Name $Rec.Host -RRType A -ErrorAction SilentlyContinue
+        if (-not $Existing) {
+            Add-DnsServerResourceRecordA -ZoneName $Domain -Name $Rec.Host -IPv4Address $Rec.IP -CreatePtr
+            Write-Host ("  + Added A + PTR: {0}.{1} <-> {2}" -f $Rec.Host, $Domain, $Rec.IP) -ForegroundColor Green
+        } else {
+            Write-Host ("  = Exists:        {0}.{1} ({2})" -f $Rec.Host, $Domain, $Rec.IP) -ForegroundColor Gray
+        }
+    }
+} else {
+    Write-Host "[WARN] DnsServer PowerShell module not found. Run this script on your Windows AD/DNS Server." -ForegroundColor Yellow
 }
 
-if ($Phase -eq "ConfigureServices") {
-    Write-Host "=== [1/4] Creating DNS Reverse Lookup Zone & VCF A/PTR Records ===" -ForegroundColor Cyan
-    $ReverseZone = "10.168.192.in-addr.arpa"
-    if (-not (Get-DnsServerZone -Name $ReverseZone -ErrorAction SilentlyContinue)) {
-        Add-DnsServerPrimaryZone -NetworkID "$NetworkPrefix.0/24" -ReplicationScope Forest
+# 2. DHCP Scope for NSX Host Overlay TEPs (VLAN 40 relayed via VyOS)
+if ($CreateNsxTepDhcpScope -and (Get-Module -ListAvailable -Name DhcpServer)) {
+    Import-Module DhcpServer
+    Write-Host "`n[2/4] Configuring NSX Host Overlay TEP DHCP Scope (VLAN 40: 192.168.40.0/24)..." -ForegroundColor Yellow
+
+    $ScopeId = "192.168.40.0"
+    if (-not (Get-DhcpServerv4Scope -ScopeId $ScopeId -ErrorAction SilentlyContinue)) {
+        Add-DhcpServerv4Scope -Name "VCF-Lab-NSX-Host-TEP-VLAN40" `
+            -StartRange "192.168.40.50" `
+            -EndRange "192.168.40.150" `
+            -SubnetMask "255.255.255.0" `
+            -State Active
+        Set-DhcpServerv4OptionValue -ScopeId $ScopeId -Router "192.168.40.1" -DnsServer $DnsServerIp -DnsDomain $Domain
+        Write-Host "  + Created & Activated DHCP Scope: 192.168.40.50-150 (Router: 192.168.40.1)" -ForegroundColor Green
+    } else {
+        Write-Host "  = DHCP Scope $ScopeId already exists." -ForegroundColor Gray
     }
-
-    $Records = @{
-        "rtr01"         = "$NetworkPrefix.1"
-        "infra-ad-ca01" = "$NetworkPrefix.2"
-        "esxi01"        = "$NetworkPrefix.11"
-        "esxi02"        = "$NetworkPrefix.12"
-        "esxi03"        = "$NetworkPrefix.13"
-        "vcf-installer" = "$NetworkPrefix.20"
-        "vc01"          = "$NetworkPrefix.21"
-        "nsxmgr01"      = "$NetworkPrefix.22"
-        "sddc01"        = "$NetworkPrefix.23"
-        "vcfops01"      = "$NetworkPrefix.24"
-        "vcffleet01"    = "$NetworkPrefix.25"
-        "vcfcoll01"     = "$NetworkPrefix.26"
-    }
-
-    foreach ($HostName in $Records.Keys) {
-        $IP = $Records[$HostName]
-        Add-DnsServerResourceRecordA -ZoneName $DomainName -Name $HostName -IPv4Address $IP -CreatePtr -AllowUpdateAny -ErrorAction SilentlyContinue
-        Write-Host "  + DNS A & PTR: $HostName.$DomainName -> $IP" -ForegroundColor Green
-    }
-
-    Write-Host "=== [2/4] Configuring Enterprise Root CA (ADCS) for VCF Certificates ===" -ForegroundColor Cyan
-    Install-AdcsCertificationAuthority `
-        -CAType EnterpriseRootCA `
-        -CACommonName "$NetbiosName-Enterprise-Root-CA" `
-        -KeyLength 2048 `
-        -HashAlgorithmName SHA256 `
-        -ValidityPeriod Years `
-        -ValidityPeriodUnits 10 `
-        -Force
-
-    Install-AdcsWebEnrollment -Force
-    Write-Host "  + Enterprise Root CA & Web Enrollment configured." -ForegroundColor Green
-
-    Write-Host "=== [3/4] Configuring Authoritative NTP Server (W32Time) ===" -ForegroundColor Cyan
-    w32tm /config /manualpeerlist:"$UpstreamNtp,0x8" /syncfromflags:manual /reliable:YES /update
-    Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpServer" -Name "Enabled" -Value 1
-    Restart-Service w32time
-    New-NetFirewallRule -DisplayName "Allow NTP UDP 123" -Direction Inbound -Protocol UDP -LocalPort 123 -Action Allow -ErrorAction SilentlyContinue | Out-Null
-    Write-Host "  + NTP Server active on UDP 123." -ForegroundColor Green
-
-    Write-Host "=== [4/4] Installing OpenSSH SFTP Server for vCenter/NSX/SDDC Backups ===" -ForegroundColor Cyan
-    Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
-    Start-Service sshd
-    Set-Service -Name sshd -StartupType Automatic
-    New-Item -ItemType Directory -Path "C:\VCF-Backups" -Force | Out-Null
-    Write-Host "  + SFTP Backup Target ready at C:\VCF-Backups (SSH Port 22)." -ForegroundColor Green
-
-    Write-Host "`nALL 5 ENTERPRISE INFRA SERVICES READY IN 4 GB RAM!" -ForegroundColor Green
+} else {
+    Write-Host "`n[2/4] Skipping DHCP Scope (DhcpServer module not present on this host)." -ForegroundColor Gray
 }
+
+# 3. Verify Enterprise CA (ADCS) Service
+Write-Host "`n[3/4] Checking Enterprise Certificate Authority (CertSvc)..." -ForegroundColor Yellow
+$CaSvc = Get-Service -Name "CertSvc" -ErrorAction SilentlyContinue
+if ($CaSvc -and $CaSvc.Status -eq "Running") {
+    Write-Host "  [PASS] Microsoft Enterprise CA (CertSvc) is RUNNING. Ready for SDDC Manager / vCenter CA integration!" -ForegroundColor Green
+} else {
+    Write-Host "  [INFO] CertSvc not running on this host (if CA is on another server, verify HTTPS/RPC reachability)." -ForegroundColor Gray
+}
+
+# 4. Verify SFTP Backup Service (OpenSSH Server)
+Write-Host "`n[4/4] Checking OpenSSH SFTP Service (for vCenter / NSX / SDDC Backups)..." -ForegroundColor Yellow
+$SshSvc = Get-Service -Name "sshd" -ErrorAction SilentlyContinue
+if ($SshSvc -and $SshSvc.Status -eq "Running") {
+    Write-Host "  [PASS] OpenSSH/SFTP (sshd) is RUNNING. Ready for VCF automated backups!" -ForegroundColor Green
+} else {
+    Write-Host "  [INFO] OpenSSH Server (sshd) not active here. Install OpenSSH.Server or point admin-inputs.tfvars to your SFTP host." -ForegroundColor Gray
+}
+
+Write-Host "`n======================================================================" -ForegroundColor Cyan
+Write-Host "  Existing Infra Integration Complete! Run homelab-prereq-check.ps1 next." -ForegroundColor Cyan
+Write-Host "======================================================================" -ForegroundColor Cyan
